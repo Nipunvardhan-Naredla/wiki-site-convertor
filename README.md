@@ -1,3 +1,7 @@
+> [!NOTE]
+> **AI Disclosure:** Parts of this codebase and documentation were generated or assisted by AI tools and reviewed by a human maintainer.
+
+
 # wiki_site_convertor
 
 Convert a **MediaWiki XML dump** (Wikipedia, Fandom, self-hosted wikis, etc.) into a **static HTML website**.
@@ -53,16 +57,6 @@ Include multiple namespaces (e.g. main articles and categories):
 ```
 python convert.py dump.xml -n 0 -n 14
 ```
-
-### Quick start with the included sample
-
-This repository includes a Warhammer 40k wiki dump for testing:
-
-```
-python convert.py warhammer40k_pages_current.xml -o test_output
-```
-
-Then open `test_output/index.html` in your browser.
 
 ## Output Structure
 
