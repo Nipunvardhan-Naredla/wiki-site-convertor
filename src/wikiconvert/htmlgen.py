@@ -81,13 +81,51 @@ def redirect_html(site_name, title, target_title, target_slug):
        html.escape(target_title))
 
 
-def index_html(site_name, titles):
-    """Generate the index page listing all articles alphabetically."""
+# Letter groups for the index. '0-9' covers titles starting with a digit,
+# 'other' covers everything else (symbols, non-Latin scripts, etc.).
+LETTER_ORDER = ['0-9', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k',
+                'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w',
+                'x', 'y', 'z', 'other']
+
+
+def letter_label(key):
+    """Return the display label for a letter-group key."""
+    if key == '0-9':
+        return '0-9'
+    if key == 'other':
+        return 'Other'
+    return key.upper()
+
+
+def letter_nav(counts, active=None):
+    """Generate the letter navigation bar.
+
+    counts maps a letter-group key to its article count. The active group is
+    highlighted. Empty groups are shown but disabled.
+    """
     items = []
-    for title in titles:
-        slug = slugify(title)
-        items.append('<li><a href="articles/%s.html">%s</a></li>'
-                     % (slug, html.escape(title)))
+    for key in LETTER_ORDER:
+        count = counts.get(key, 0)
+        label = letter_label(key)
+        if count == 0:
+            items.append('<span class="letter-nav-item disabled">%s</span>'
+                         % label)
+        else:
+            cls = 'letter-nav-item'
+            if key == active:
+                cls += ' active'
+            items.append('<a class="%s" href="%s.html">%s '
+                         '<span class="count">%d</span></a>'
+                         % (cls, key, label, count))
+    return '<nav class="letter-nav">%s</nav>' % '\n'.join(items)
+
+
+def index_html(site_name, counts, total):
+    """Generate the hub index page: letter navigation only, no article list.
+
+    Keeping this page tiny means it loads instantly even for wikis with tens
+    of thousands of articles; the article lists live on per-letter pages.
+    """
     return """<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -108,9 +146,7 @@ def index_html(site_name, titles):
 <main class="container">
 <h1>Index</h1>
 <p class="count">%d articles</p>
-<ul class="index">
 %s
-</ul>
 </main>
 <footer>
   <div class="container">
@@ -119,7 +155,91 @@ def index_html(site_name, titles):
 </footer>
 </body>
 </html>
-""" % (html.escape(site_name), html.escape(site_name), len(items), '\n'.join(items))
+""" % (html.escape(site_name), html.escape(site_name), total,
+       letter_nav(counts))
+
+
+def letter_index_html(site_name, letter, label, titles, counts,
+                      prev_letter=None, next_letter=None,
+                      page_num=1, total_pages=1):
+    """Generate a per-letter index page listing that letter's articles.
+
+    Oversized letters are split across multiple pages (total_pages > 1);
+    page 1 is '<letter>.html', later pages are '<letter>-<n>.html'.
+    """
+    items = []
+    for title in titles:
+        slug = slugify(title)
+        items.append('<li><a href="articles/%s.html">%s</a></li>'
+                     % (slug, html.escape(title)))
+
+    # Pagination for letters split across multiple pages
+    pagination = ''
+    if total_pages > 1:
+        links = []
+        for p in range(1, total_pages + 1):
+            if p == page_num:
+                links.append('<span class="page-current">%d</span>' % p)
+            elif p == 1:
+                links.append('<a href="%s.html">%d</a>' % (letter, p))
+            else:
+                links.append('<a href="%s-%d.html">%d</a>' % (letter, p, p))
+        pagination = '<nav class="pagination">%s</nav>' % ' '.join(links)
+
+    # Prev/next letter links
+    prev_next = ''
+    if prev_letter or next_letter:
+        parts = []
+        if prev_letter:
+            parts.append('<a href="%s.html">&larr; %s</a>'
+                         % (prev_letter, letter_label(prev_letter)))
+        if next_letter:
+            parts.append('<a href="%s.html">%s &rarr;</a>'
+                         % (next_letter, letter_label(next_letter)))
+        prev_next = '<nav class="prev-next">%s</nav>' % ' '.join(parts)
+
+    heading = 'Articles starting with %s' % label
+    if total_pages > 1:
+        heading += ' (page %d of %d)' % (page_num, total_pages)
+
+    return """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>%s - %s</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="container">
+    <a class="home" href="index.html">%s</a>
+    <nav>
+      <a href="index.html">Index</a>
+    </nav>
+  </div>
+</header>
+<main class="container">
+%s
+<h1>%s</h1>
+<p class="count">%d articles</p>
+<ul class="index">
+%s
+</ul>
+%s
+%s
+</main>
+<footer>
+  <div class="container">
+    <a href="index.html">Back to index</a>
+  </div>
+</footer>
+</body>
+</html>
+""" % (html.escape(site_name), html.escape(heading),
+       html.escape(site_name), letter_nav(counts, active=letter),
+       html.escape(heading), len(titles), '\n'.join(items),
+       pagination, prev_next)
 
 
 STYLE_CSS = """/* Modern minimal stylesheet - no JS, no frameworks */
@@ -322,6 +442,113 @@ main > h1 {
   font-size: 0.95em;
   margin: 0 0 1.4em;
 }
+
+/* Letter navigation */
+.letter-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 1.8em;
+}
+
+.letter-nav-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.9em;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.letter-nav-item .count {
+  font-size: 0.8em;
+  font-weight: 400;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.letter-nav-item:hover {
+  background: rgba(43, 108, 176, 0.08);
+  color: var(--accent);
+  border-color: var(--accent);
+  text-decoration: none;
+}
+
+.letter-nav-item.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.letter-nav-item.active .count {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.letter-nav-item.disabled {
+  color: var(--text-muted);
+  opacity: 0.45;
+  cursor: default;
+  background: var(--surface);
+}
+
+/* Pagination for split letters */
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 1.6em 0 0.4em;
+}
+
+.pagination a,
+.pagination .page-current {
+  display: inline-block;
+  min-width: 2em;
+  text-align: center;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.9em;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--surface);
+}
+
+.pagination a:hover {
+  background: rgba(43, 108, 176, 0.08);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.pagination .page-current {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Prev/next letter links */
+.prev-next {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 1.8em;
+  padding-top: 1em;
+  border-top: 1px solid var(--border);
+}
+
+.prev-next a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.prev-next a:hover { text-decoration: underline; }
 
 ul.index {
   columns: 3;

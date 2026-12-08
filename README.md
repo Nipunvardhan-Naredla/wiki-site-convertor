@@ -16,7 +16,9 @@ Pure Python standard library — no third-party dependencies, no build step, no 
 - **Redirect handling** — resolves redirect chains, detects loops, and skips dangling/self-referencing redirects
 - **Namespace filtering** — include only the namespaces you want (e.g. main articles only)
 - **Clean, responsive output** — a modern minimal stylesheet with no JS or frameworks
-- **Alphabetical index** — auto-generated article index page
+- **Alphabetical index** — lightweight hub page with per-letter article pages
+- **Parallel conversion** — `--jobs N` converts articles across multiple processes for faster builds
+- **In-place progress** — verbose mode shows a live `500/11860 pages...` counter that updates on one line
 
 ## Requirements
 
@@ -26,7 +28,7 @@ Pure Python standard library — no third-party dependencies, no build step, no 
 ## Usage
 
 ```
-python convert.py dump.xml [-o OUTPUT] [-n NAMESPACE] [-v]
+python convert.py dump.xml [-o OUTPUT] [-n NAMESPACE] [-j JOBS] [-v]
 ```
 
 ### Options
@@ -36,6 +38,7 @@ python convert.py dump.xml [-o OUTPUT] [-n NAMESPACE] [-v]
 | `dump` | Path to the MediaWiki XML dump file (required) |
 | `-o, --output` | Output directory (default: `./output`) |
 | `-n, --namespace` | Namespace to include (default: `0` = main articles). Can be repeated, e.g. `-n 0 -n 14` |
+| `-j, --jobs` | Number of parallel worker processes for article conversion (default: `1` = sequential) |
 | `-v, --verbose` | Print progress details |
 
 ### Examples
@@ -58,19 +61,43 @@ Include multiple namespaces (e.g. main articles and categories):
 python convert.py dump.xml -n 0 -n 14
 ```
 
+Convert using 4 parallel worker processes for faster builds:
+
+```
+python convert.py dump.xml -j 4
+```
+
+With verbose output, progress is shown as a single in-place counter that updates every 500 pages:
+
+```
+Parsing dump.xml...
+  500/11860 pages...   ← updates in place
+  1000/11860 pages...
+  ...
+  11500/11860 pages...
+Done.
+```
+
 ## Output Structure
 
 The tool generates a static site with this layout:
 
 ```
 output/
-├── index.html          # alphabetical article index
+├── index.html          # hub page: letter navigation with per-letter counts
+├── a.html              # per-letter article index (a.html, b.html, ..., z.html)
+├── b.html
+├── ...
+├── 0-9.html            # titles starting with a digit
+├── other.html          # titles starting with symbols / non-Latin scripts
 ├── style.css           # shared stylesheet
 └── articles/
     ├── page-one.html   # one HTML file per article
     ├── page-two.html
     └── ...
 ```
+
+The index is split into a lightweight hub page (`index.html`, letter navigation only) plus one page per letter group. Letters with more than 2,000 articles are split across multiple pages (`s.html`, `s-2.html`, `s-3.html`, ...) with pagination links.
 
 Redirect pages are generated as minimal HTML files that auto-redirect to their final target via `<meta http-equiv="refresh">`.
 
@@ -80,7 +107,7 @@ The converter processes the dump in **two streaming passes**:
 
 1. **Pass 1 — Build the redirect map.** Every page is scanned to collect real article slugs and redirect targets. Redirect chains are resolved (A → B → C), loops are detected, and self-referencing or dangling redirects (target page missing from the dump) are skipped.
 
-2. **Pass 2 — Generate the site.** Each page's wikitext is converted to HTML, with internal links resolved against the full slug map (so links point to the final destination of any redirect). The stylesheet, article pages, redirect pages, and index are written to the output directory.
+2. **Pass 2 — Generate the site.** Each page's wikitext is converted to HTML, with internal links resolved against the full slug map (so links point to the final destination of any redirect). The stylesheet, article pages, redirect pages, and index are written to the output directory. With `--jobs N`, article conversion is distributed across N worker processes; the XML is still streamed in the main process with a bounded in-flight queue, so memory usage stays flat regardless of dump size.
 
 ## Supported Wikitext
 

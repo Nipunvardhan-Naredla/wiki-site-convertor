@@ -31,6 +31,9 @@ def main():
     parser.add_argument('-n', '--namespace', action='append', default=None,
                         help='Namespace to include (default: 0 = main articles). '
                              'Can be repeated, e.g. -n 0 -n 14')
+    parser.add_argument('-j', '--jobs', type=int, default=1,
+                        help='Number of parallel worker processes for article '
+                             'conversion (default: 1 = sequential)')
     parser.add_argument('-v', '--verbose', action='store_true',
                         help='Print progress details')
     args = parser.parse_args()
@@ -39,9 +42,14 @@ def main():
         print('Error: file not found: %s' % args.dump, file=sys.stderr)
         sys.exit(1)
 
+    if args.jobs < 1:
+        print('Error: --jobs must be at least 1', file=sys.stderr)
+        sys.exit(1)
+
     namespaces = set(args.namespace) if args.namespace else {'0'}
 
-    stats = parse_dump(args.dump, args.output, namespaces, verbose=args.verbose)
+    stats = parse_dump(args.dump, args.output, namespaces,
+                       verbose=args.verbose, jobs=args.jobs)
 
     # Summary
     print('Done.')
@@ -50,6 +58,9 @@ def main():
     print('  Redirects:   %d' % stats['redirects'])
     if stats['errors']:
         print('  Errors:      %d' % stats['errors'])
+    print('  Index pages: %d' % stats['index_pages'])
+    if args.jobs > 1:
+        print('  Jobs:        %d' % args.jobs)
     print('  Output:      %s' % stats['output'])
 
 
