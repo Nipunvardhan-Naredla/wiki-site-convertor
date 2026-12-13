@@ -239,7 +239,9 @@ def parse_dump(dump_path, output_dir, namespaces, verbose=False, jobs=1):
     """
     # Create output directories
     articles_dir = os.path.join(output_dir, 'articles')
+    letters_dir = os.path.join(output_dir, 'letters')
     os.makedirs(articles_dir, exist_ok=True)
+    os.makedirs(letters_dir, exist_ok=True)
 
     # Write stylesheet
     with open(os.path.join(output_dir, 'style.css'), 'w', encoding='utf-8') as f:
@@ -363,7 +365,7 @@ def parse_dump(dump_path, output_dir, namespaces, verbose=False, jobs=1):
             chunk = titles[start:start + INDEX_PAGE_SIZE]
             filename = '%s.html' % letter if page_num == 1 else \
                 '%s-%d.html' % (letter, page_num)
-            with open(os.path.join(output_dir, filename),
+            with open(os.path.join(letters_dir, filename),
                       'w', encoding='utf-8') as f:
                 f.write(letter_index_html(
                     site_name, letter, label, chunk, counts,

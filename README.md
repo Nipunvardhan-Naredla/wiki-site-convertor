@@ -85,12 +85,13 @@ The tool generates a static site with this layout:
 ```
 output/
 ├── index.html          # hub page: letter navigation with per-letter counts
-├── a.html              # per-letter article index (a.html, b.html, ..., z.html)
-├── b.html
-├── ...
-├── 0-9.html            # titles starting with a digit
-├── other.html          # titles starting with symbols / non-Latin scripts
 ├── style.css           # shared stylesheet
+├── letters/            # per-letter article index pages
+│   ├── a.html          # (a.html, b.html, ..., z.html)
+│   ├── b.html
+│   ├── ...
+│   ├── 0-9.html        # titles starting with a digit
+│   └── other.html      # titles starting with symbols / non-Latin scripts
 └── articles/
     ├── page-one.html   # one HTML file per article
     ├── page-two.html

@@ -97,11 +97,13 @@ def letter_label(key):
     return key.upper()
 
 
-def letter_nav(counts, active=None):
+def letter_nav(counts, active=None, prefix=''):
     """Generate the letter navigation bar.
 
     counts maps a letter-group key to its article count. The active group is
-    highlighted. Empty groups are shown but disabled.
+    highlighted. Empty groups are shown but disabled. prefix is prepended to
+    each link href (e.g. 'letters/' when the nav is rendered on the hub page
+    at the output root).
     """
     items = []
     for key in LETTER_ORDER:
@@ -114,9 +116,9 @@ def letter_nav(counts, active=None):
             cls = 'letter-nav-item'
             if key == active:
                 cls += ' active'
-            items.append('<a class="%s" href="%s.html">%s '
+            items.append('<a class="%s" href="%s%s.html">%s '
                          '<span class="count">%d</span></a>'
-                         % (cls, key, label, count))
+                         % (cls, prefix, key, label, count))
     return '<nav class="letter-nav">%s</nav>' % '\n'.join(items)
 
 
@@ -156,7 +158,7 @@ def index_html(site_name, counts, total):
 </body>
 </html>
 """ % (html.escape(site_name), html.escape(site_name), total,
-       letter_nav(counts))
+       letter_nav(counts, prefix='letters/'))
 
 
 def letter_index_html(site_name, letter, label, titles, counts,
@@ -170,7 +172,7 @@ def letter_index_html(site_name, letter, label, titles, counts,
     items = []
     for title in titles:
         slug = slugify(title)
-        items.append('<li><a href="articles/%s.html">%s</a></li>'
+        items.append('<li><a href="../articles/%s.html">%s</a></li>'
                      % (slug, html.escape(title)))
 
     # Pagination for letters split across multiple pages
@@ -208,14 +210,14 @@ def letter_index_html(site_name, letter, label, titles, counts,
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>%s - %s</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../style.css">
 </head>
 <body>
 <header>
   <div class="container">
-    <a class="home" href="index.html">%s</a>
+    <a class="home" href="../index.html">%s</a>
     <nav>
-      <a href="index.html">Index</a>
+      <a href="../index.html">Index</a>
     </nav>
   </div>
 </header>
@@ -231,7 +233,7 @@ def letter_index_html(site_name, letter, label, titles, counts,
 </main>
 <footer>
   <div class="container">
-    <a href="index.html">Back to index</a>
+    <a href="../index.html">Back to index</a>
   </div>
 </footer>
 </body>
